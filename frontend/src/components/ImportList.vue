@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import type { Importacao } from "../services/api";
+import { getExportarValidasUrl, type Importacao } from "../services/api";
 
 const props = defineProps<{
   imports: Importacao[];
@@ -66,6 +66,10 @@ function canOpenDetails(item: Importacao): boolean {
   return item.status === "processando" || item.invalidas > 0 || item.status === "erro";
 }
 
+function canExportValidRows(item: Importacao): boolean {
+  return item.status === "concluido" && item.validas > 0;
+}
+
 function formatDate(value: string | undefined): string {
   if (!value) {
     return "em andamento";
@@ -99,6 +103,10 @@ function formatDuration(item: Importacao): string {
 
 function progressLabel(item: Importacao): string {
   return `${item.percentual.toFixed(0)}%`;
+}
+
+function exportUrl(item: Importacao): string {
+  return getExportarValidasUrl(item.id);
 }
 </script>
 
@@ -175,9 +183,19 @@ function progressLabel(item: Importacao): string {
             {{ item.status === "concluido" ? "Fim em " + formatDate(item.fim_em) : "Atualizando pelo polling do painel" }}
           </span>
 
-          <button class="ghost-button" :disabled="!canOpenDetails(item)" @click="emit('openErrors', item.id)">
-            {{ ctaLabel(item) }}
-          </button>
+          <div class="card-actions">
+            <a
+              v-if="canExportValidRows(item)"
+              class="export-link"
+              :href="exportUrl(item)"
+            >
+              Exportar linhas validas como JSON
+            </a>
+
+            <button class="ghost-button" :disabled="!canOpenDetails(item)" @click="emit('openErrors', item.id)">
+              {{ ctaLabel(item) }}
+            </button>
+          </div>
         </div>
       </article>
     </div>
@@ -393,9 +411,34 @@ function progressLabel(item: Importacao): string {
   gap: 1rem;
 }
 
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .footer-note {
   color: #5f6e88;
   font-size: 0.92rem;
+}
+
+.export-link {
+  padding: 0.8rem 1rem;
+  border-radius: 14px;
+  border: 1px solid rgba(24, 49, 113, 0.14);
+  background: rgba(24, 49, 113, 0.05);
+  color: #183171;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.export-link:hover {
+  transform: translateY(-1px);
+  background: rgba(24, 49, 113, 0.1);
+  border-color: rgba(24, 49, 113, 0.22);
 }
 
 .ghost-button {

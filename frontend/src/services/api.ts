@@ -18,6 +18,11 @@ export interface LinhaErro {
   motivo: string;
 }
 
+export interface LinhaValida {
+  linha: number;
+  dados: Record<string, string>;
+}
+
 export interface ErrosResponse {
   id: string;
   arquivo: string;
@@ -25,6 +30,13 @@ export interface ErrosResponse {
   page: number;
   limit: number;
   erros: LinhaErro[];
+}
+
+export interface ValidasResponse {
+  id: string;
+  arquivo: string;
+  validas: number;
+  linhas: LinhaValida[];
 }
 
 export interface UploadResponse {
@@ -73,6 +85,10 @@ export async function buscarErros(id: string, params: BuscarErrosParams = {}): P
   return request<ErrosResponse>(path, {
     cache: "no-store"
   });
+}
+
+export function getExportarValidasUrl(id: string): string {
+  return `${apiBaseUrl}/api/importacoes/${encodeURIComponent(id)}/validas`;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

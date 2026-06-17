@@ -7,7 +7,7 @@ import (
 
 type progressStore interface {
 	SetTotal(id string, total int)
-	AddResultado(id string, valida bool, erro *LinhaErro)
+	AddResultado(id string, valida bool, linhaValida *LinhaValida, erro *LinhaErro)
 	Complete(id string)
 	Fail(id, mensagem string)
 	GetImport(id string) (Importacao, bool)
@@ -106,12 +106,16 @@ func (p *Processor) processarResultado(importID string, resultado ValidationResu
 				Dados:  resultado.Dados,
 				Motivo: DuplicateLineError,
 			}
-			p.store.AddResultado(importID, false, &erro)
+			p.store.AddResultado(importID, false, nil, &erro)
 			return
 		}
 
 		duplicados[resultado.DuplicateKey] = struct{}{}
-		p.store.AddResultado(importID, true, nil)
+		linhaValida := LinhaValida{
+			Linha: resultado.Linha,
+			Dados: resultado.Dados,
+		}
+		p.store.AddResultado(importID, true, &linhaValida, nil)
 		return
 	}
 
@@ -120,7 +124,7 @@ func (p *Processor) processarResultado(importID string, resultado ValidationResu
 		Dados:  resultado.Dados,
 		Motivo: resultado.Motivo,
 	}
-	p.store.AddResultado(importID, false, &erro)
+	p.store.AddResultado(importID, false, nil, &erro)
 }
 
 func (p *Processor) failImport(importID string, err error) {

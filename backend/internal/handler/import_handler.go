@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -35,6 +36,7 @@ func (h *ImportHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/importar", h.Importar)
 	mux.HandleFunc("GET /api/importacoes", h.ListarImportacoes)
 	mux.HandleFunc("GET /api/importacoes/{id}/erros", h.BuscarErros)
+	mux.HandleFunc("GET /api/importacoes/{id}/validas", h.ExportarValidas)
 }
 
 func (h *ImportHandler) Health(w http.ResponseWriter, _ *http.Request) {
@@ -94,6 +96,25 @@ func (h *ImportHandler) BuscarErros(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondJSON(w, http.StatusOK, erros)
+}
+
+func (h *ImportHandler) ExportarValidas(w http.ResponseWriter, r *http.Request) {
+	importacaoID := r.PathValue("id")
+	if importacaoID == "" {
+		respondErro(w, http.StatusBadRequest, "id da importacao nao informado")
+		return
+	}
+
+	validas, ok := h.store.GetValidRows(importacaoID)
+	if !ok {
+		respondErro(w, http.StatusNotFound, "importacao nao encontrada")
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, nomeArquivoValidasJSON(validas.Arquivo)))
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(validas)
 }
 
 func lerArquivosUpload(r *http.Request) ([]arquivoUpload, error) {
@@ -174,4 +195,19 @@ func parseIntPositivo(valor, campo string) (int, error) {
 		return 0, fmt.Errorf("parametro %s deve ser um inteiro positivo", campo)
 	}
 	return numero, nil
+}
+
+func nomeArquivoValidasJSON(nomeOriginal string) string {
+	base := strings.TrimSpace(nomeOriginal)
+	if base == "" {
+		return "importacao-validas.json"
+	}
+
+	ext := filepath.Ext(base)
+	base = strings.TrimSuffix(base, ext)
+	if base == "" {
+		base = "importacao"
+	}
+
+	return base + "-validas.json"
 }

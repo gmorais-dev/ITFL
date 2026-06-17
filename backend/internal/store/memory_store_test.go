@@ -12,17 +12,17 @@ func TestMemoryStorePaginaErrosSemQuebrarOrdem(t *testing.T) {
 	store := NewMemoryStore()
 	importacao := store.CreateImport("fretes.csv")
 	store.SetTotal(importacao.ID, 3)
-	store.AddResultado(importacao.ID, false, &importer.LinhaErro{
+	store.AddResultado(importacao.ID, false, nil, &importer.LinhaErro{
 		Linha:  2,
 		Dados:  map[string]string{"origem": ""},
 		Motivo: "campo origem e obrigatorio",
 	})
-	store.AddResultado(importacao.ID, false, &importer.LinhaErro{
+	store.AddResultado(importacao.ID, false, nil, &importer.LinhaErro{
 		Linha:  3,
 		Dados:  map[string]string{"peso_min": "-1"},
 		Motivo: "peso_min nao pode ser negativo",
 	})
-	store.AddResultado(importacao.ID, false, &importer.LinhaErro{
+	store.AddResultado(importacao.ID, false, nil, &importer.LinhaErro{
 		Linha:  4,
 		Dados:  map[string]string{"origem": "SAO PAULO"},
 		Motivo: importer.DuplicateLineError,
@@ -60,7 +60,10 @@ func TestMemoryStoreGetImportRetornaSnapshotSeguro(t *testing.T) {
 	store := NewMemoryStore()
 	importacao := store.CreateImport("fretes.csv")
 	store.SetTotal(importacao.ID, 1)
-	store.AddResultado(importacao.ID, true, nil)
+	store.AddResultado(importacao.ID, true, &importer.LinhaValida{
+		Linha: 2,
+		Dados: map[string]string{"origem": "SAO PAULO"},
+	}, nil)
 	store.Complete(importacao.ID)
 
 	snapshot, ok := store.GetImport(importacao.ID)
@@ -72,5 +75,32 @@ func TestMemoryStoreGetImportRetornaSnapshotSeguro(t *testing.T) {
 	}
 	if snapshot.FimEm == nil {
 		t.Fatalf("esperava fim_em preenchido")
+	}
+}
+
+func TestMemoryStoreGetValidRowsRetornaSnapshotSeguro(t *testing.T) {
+	t.Parallel()
+
+	store := NewMemoryStore()
+	importacao := store.CreateImport("fretes.csv")
+	store.SetTotal(importacao.ID, 2)
+	store.AddResultado(importacao.ID, true, &importer.LinhaValida{
+		Linha: 2,
+		Dados: map[string]string{"origem": "SAO PAULO", "destino": "RIO"},
+	}, nil)
+	store.AddResultado(importacao.ID, true, &importer.LinhaValida{
+		Linha: 3,
+		Dados: map[string]string{"origem": "CURITIBA", "destino": "FLORIPA"},
+	}, nil)
+
+	validas, ok := store.GetValidRows(importacao.ID)
+	if !ok {
+		t.Fatalf("esperava encontrar a importacao")
+	}
+	if validas.Validas != 2 || len(validas.Linhas) != 2 {
+		t.Fatalf("snapshot inesperado: %+v", validas)
+	}
+	if validas.Linhas[0].Linha != 2 || validas.Linhas[1].Linha != 3 {
+		t.Fatalf("ordem inesperada nas linhas validas: %+v", validas.Linhas)
 	}
 }

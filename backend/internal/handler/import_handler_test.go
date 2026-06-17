@@ -82,12 +82,12 @@ func TestBuscarErrosAplicaPaginacaoNoBackend(t *testing.T) {
 	store, httpHandler := newTestHTTPHandler(2)
 	importacao := store.CreateImport("fretes.csv")
 	store.SetTotal(importacao.ID, 3)
-	store.AddResultado(importacao.ID, false, &importer.LinhaErro{
+	store.AddResultado(importacao.ID, false, nil, &importer.LinhaErro{
 		Linha:  2,
 		Dados:  map[string]string{"origem": ""},
 		Motivo: "campo origem e obrigatorio",
 	})
-	store.AddResultado(importacao.ID, false, &importer.LinhaErro{
+	store.AddResultado(importacao.ID, false, nil, &importer.LinhaErro{
 		Linha:  3,
 		Dados:  map[string]string{"peso_min": "-1"},
 		Motivo: "peso_min nao pode ser negativo",
@@ -111,6 +111,50 @@ func TestBuscarErrosAplicaPaginacaoNoBackend(t *testing.T) {
 	}
 	if len(response.Erros) != 1 || response.Erros[0].Linha != 3 {
 		t.Fatalf("pagina inesperada: %+v", response.Erros)
+	}
+}
+
+func TestExportarValidasRetornaJSONParaDownload(t *testing.T) {
+	t.Parallel()
+
+	store, httpHandler := newTestHTTPHandler(2)
+	importacao := store.CreateImport("fretes.csv")
+	store.SetTotal(importacao.ID, 2)
+	store.AddResultado(importacao.ID, true, &importer.LinhaValida{
+		Linha: 2,
+		Dados: map[string]string{
+			"origem":   "SAO PAULO",
+			"destino":  "RIO",
+			"peso_min": "0",
+			"peso_max": "10",
+			"valor":    "10",
+		},
+	}, nil)
+	store.Complete(importacao.ID)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/importacoes/"+importacao.ID+"/validas", nil)
+	recorder := httptest.NewRecorder()
+	httpHandler.ServeHTTP(recorder, req)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("esperava status 200, recebi %d", recorder.Code)
+	}
+	if got := recorder.Header().Get("Content-Type"); got != "application/json" {
+		t.Fatalf("content-type inesperado: %s", got)
+	}
+	if got := recorder.Header().Get("Content-Disposition"); got != `attachment; filename="fretes-validas.json"` {
+		t.Fatalf("content-disposition inesperado: %s", got)
+	}
+
+	var response importer.ValidasImportacao
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		t.Fatalf("falha ao ler resposta: %v", err)
+	}
+	if response.Validas != 1 || len(response.Linhas) != 1 {
+		t.Fatalf("payload inesperado: %+v", response)
+	}
+	if response.Linhas[0].Linha != 2 {
+		t.Fatalf("linha valida inesperada: %+v", response.Linhas[0])
 	}
 }
 

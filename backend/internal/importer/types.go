@@ -35,6 +35,11 @@ type LinhaErro struct {
 	Motivo string            `json:"motivo"`
 }
 
+type LinhaValida struct {
+	Linha int               `json:"linha"`
+	Dados map[string]string `json:"dados"`
+}
+
 type ErrosImportacao struct {
 	ID      string      `json:"id"`
 	Arquivo string      `json:"arquivo"`
@@ -42,6 +47,13 @@ type ErrosImportacao struct {
 	Page    int         `json:"page"`
 	Limit   int         `json:"limit"`
 	Erros   []LinhaErro `json:"erros"`
+}
+
+type ValidasImportacao struct {
+	ID      string        `json:"id"`
+	Arquivo string        `json:"arquivo"`
+	Validas int           `json:"validas"`
+	Linhas  []LinhaValida `json:"linhas"`
 }
 
 type Job struct {

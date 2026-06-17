@@ -19,6 +19,7 @@ type registroImportacao struct {
 	mu     sync.RWMutex
 	Resumo importer.Importacao
 	Erros  []importer.LinhaErro
+	Validas []importer.LinhaValida
 }
 
 func NewMemoryStore() *MemoryStore {
@@ -46,6 +47,7 @@ func (s *MemoryStore) CreateImport(nomeArquivo string) importer.Importacao {
 	s.items[id] = &registroImportacao{
 		Resumo: resumo,
 		Erros:  make([]importer.LinhaErro, 0),
+		Validas: make([]importer.LinhaValida, 0),
 	}
 
 	return resumo
@@ -64,7 +66,7 @@ func (s *MemoryStore) SetTotal(id string, total int) {
 	atualizarPercentual(&registro.Resumo)
 }
 
-func (s *MemoryStore) AddResultado(id string, valida bool, erro *importer.LinhaErro) {
+func (s *MemoryStore) AddResultado(id string, valida bool, linhaValida *importer.LinhaValida, erro *importer.LinhaErro) {
 	registro, ok := s.getRegistro(id)
 	if !ok {
 		return
@@ -76,6 +78,9 @@ func (s *MemoryStore) AddResultado(id string, valida bool, erro *importer.LinhaE
 	registro.Resumo.Processadas++
 	if valida {
 		registro.Resumo.Validas++
+		if linhaValida != nil {
+			registro.Validas = append(registro.Validas, clonarLinhaValida(*linhaValida))
+		}
 	} else {
 		registro.Resumo.Invalidas++
 		if erro != nil {
@@ -174,6 +179,28 @@ func (s *MemoryStore) GetErrors(id string, page, limit int) (importer.ErrosImpor
 	}, true
 }
 
+func (s *MemoryStore) GetValidRows(id string) (importer.ValidasImportacao, bool) {
+	registro, ok := s.getRegistro(id)
+	if !ok {
+		return importer.ValidasImportacao{}, false
+	}
+
+	registro.mu.RLock()
+	defer registro.mu.RUnlock()
+
+	linhas := make([]importer.LinhaValida, 0, len(registro.Validas))
+	for _, linha := range registro.Validas {
+		linhas = append(linhas, clonarLinhaValida(linha))
+	}
+
+	return importer.ValidasImportacao{
+		ID:      registro.Resumo.ID,
+		Arquivo: registro.Resumo.Arquivo,
+		Validas: len(registro.Validas),
+		Linhas:  linhas,
+	}, true
+}
+
 func (s *MemoryStore) getRegistro(id string) (*registroImportacao, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -217,6 +244,18 @@ func clonarErro(erro importer.LinhaErro) importer.LinhaErro {
 		Linha:  erro.Linha,
 		Dados:  dados,
 		Motivo: erro.Motivo,
+	}
+}
+
+func clonarLinhaValida(linha importer.LinhaValida) importer.LinhaValida {
+	dados := make(map[string]string, len(linha.Dados))
+	for chave, valor := range linha.Dados {
+		dados[chave] = valor
+	}
+
+	return importer.LinhaValida{
+		Linha: linha.Linha,
+		Dados: dados,
 	}
 }
 

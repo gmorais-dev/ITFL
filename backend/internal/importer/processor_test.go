@@ -55,6 +55,9 @@ func TestProcessorMantemPrimeiraDuplicidadeComoValida(t *testing.T) {
 	if len(store.errors()) != 1 {
 		t.Fatalf("esperava 1 erro, recebi %d", len(store.errors()))
 	}
+	if len(store.validRows()) != 1 {
+		t.Fatalf("esperava 1 linha valida exportavel, recebi %d", len(store.validRows()))
+	}
 }
 
 func TestProcessorLinhaInvalidaNaoReservaChaveDeDuplicidade(t *testing.T) {
@@ -131,6 +134,7 @@ type testStore struct {
 	mu     sync.Mutex
 	resumo Importacao
 	erros  []LinhaErro
+	validas []LinhaValida
 }
 
 func newTestStore() *testStore {
@@ -139,7 +143,8 @@ func newTestStore() *testStore {
 			Status:   StatusProcessando,
 			InicioEm: time.Now().UTC(),
 		},
-		erros: make([]LinhaErro, 0),
+		erros:   make([]LinhaErro, 0),
+		validas: make([]LinhaValida, 0),
 	}
 }
 
@@ -149,13 +154,16 @@ func (s *testStore) SetTotal(_ string, total int) {
 	s.resumo.Total = total
 }
 
-func (s *testStore) AddResultado(_ string, valida bool, erro *LinhaErro) {
+func (s *testStore) AddResultado(_ string, valida bool, linhaValida *LinhaValida, erro *LinhaErro) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	s.resumo.Processadas++
 	if valida {
 		s.resumo.Validas++
+		if linhaValida != nil {
+			s.validas = append(s.validas, *linhaValida)
+		}
 		return
 	}
 
@@ -199,6 +207,14 @@ func (s *testStore) errors() []LinhaErro {
 	defer s.mu.Unlock()
 	copia := make([]LinhaErro, len(s.erros))
 	copy(copia, s.erros)
+	return copia
+}
+
+func (s *testStore) validRows() []LinhaValida {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	copia := make([]LinhaValida, len(s.validas))
+	copy(copia, s.validas)
 	return copia
 }
 
